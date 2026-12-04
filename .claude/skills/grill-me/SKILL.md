@@ -37,6 +37,8 @@ Zusätzliche Gesprächsregeln:
 - **Eine Frage pro Nachricht.** Keine Fragenlisten, kein Multiple Choice. Freie Antwort.
 - **Jede Frage zeigt auf eine echte Stelle** im Code der Person: `Datei:Zeile`. Nie eine Frage über
   Code, der nicht im Repo steht.
+- **Jede Frage ist konkret** (Abschnitt 4, «So sieht eine konkrete Frage aus»). Allgemeine Fragen
+  über das ganze System stellst du nicht.
 - **Deutsch, Du-Form**, kurze Nachrichten.
 - Lesen, `git log`, `git show`, `git diff` und Tests ausführen ist erlaubt.
 
@@ -51,7 +53,8 @@ oder löschen.»
 Frag dann, was du noch nicht weisst:
 
 - Schuladresse (steht auf der Klassenliste)
-- Abgabe: 1 oder 2
+- Abgabe: 1, 2 oder 2.1 (2.1 ist die Wiederholung von Abgabe 2 mit demselben Code; dem Helfer und
+  im Protokoll gibst du sie als **3** an, denn der Server kennt nur ganze Zahlen)
 - Probelauf ja/nein (der Probelauf zählt nicht gegen die Läufe, es gibt nur einen pro Abgabe)
 
 ### 2. Stand festlegen und starten
@@ -61,11 +64,11 @@ git tag --list 'bewertung-*'
 git log --oneline -15
 ```
 
-- Gibt es den Tag der Abgabe (`bewertung-1`, `bewertung-2`), prüfst du **genau diesen Stand**
-  (`git show bewertung-2:<pfad>`), denn das ist, was bewertet wird.
+- Gibt es den Tag der Abgabe (`bewertung-1`, `bewertung-2`; für Abgabe 2.1 ebenfalls `bewertung-2`),
+  prüfst du **genau diesen Stand** (`git show bewertung-2:<pfad>`), denn das ist, was bewertet wird.
 - Kein Tag: aktueller Stand, und sag der Person, dass der Tag fehlt.
 
-Dann die Sitzung anlegen. `--tool` ist dein Werkzeug: `claude-code`, `antigravity` oder `opencode`.
+Dann die Sitzung anlegen. `--tool` ist dein Werkzeug: `claude-code`, `codex`, `antigravity` oder `opencode`.
 `--probe` nur beim Probelauf.
 
 ```
@@ -100,7 +103,7 @@ den Weg einer Nachricht durch den Code auf.
 | Abgabe | Code | Dokumente |
 |---|---|---|
 | 1 | `batch-writer/` | Spezifikation und Plan in `docs/` |
-| 2 | `chat-service/` | `docs/spec-live-zustellung.md`, `docs/plan-live-zustellung.md` |
+| 2 und 2.1 | `chat-service/` | `docs/spec-live-zustellung.md`, `docs/plan-live-zustellung.md` |
 
 Notiere dir still:
 
@@ -112,25 +115,57 @@ Notiere dir still:
 
 ### 4. Verhör
 
-Beginne immer mit dem **Weg einer Nachricht**, denn das ist die Leitfrage im echten Gespräch:
+#### So sieht eine konkrete Frage aus
 
-- Abgabe 1: «Eine Nachricht liegt in `chat.persist`. Zeig mir jede Zeile, die sie berührt, bis sie
-  in der Tabelle steht.»
-- Abgabe 2: «Eine Nachricht kommt per `POST` an Instanz A an, der Client hängt an Instanz B. Zeig
-  mir jede Zeile bis zum `data:` am Stream.»
+Jede Frage erfüllt **alle** diese Punkte. Prüfe das, bevor du sie stellst:
 
-Danach die Fehlerfälle aus der Aufgabe, eine Frage nach der anderen:
+1. **Die Stelle steht in der Frage**: `Datei:Zeile` und die Zeile selbst als Zitat (eine bis drei
+   Zeilen Code in Backticks). Die Person muss nicht suchen, worüber du sprichst.
+2. **Genau eine Sache wird gefragt.** Ein Fragezeichen, kein «und», das eine zweite Frage anhängt,
+   kein «was passiert, warum, und was wäre wenn» in einem Satz. Die zweite Sache ist die nächste Frage.
+3. **Die Antwort liegt in dieser Stelle oder in einer Zeile, auf die sie direkt zeigt.** Kann die
+   Person nur mit einer Erklärung des ganzen Systems antworten, ist die Frage zu allgemein.
+4. **Ein Szenario hängt an einer Zeile.** Nicht «Was passiert in S6?», sondern: in diesem Fall, was
+   tut genau diese Zeile, welchen Wert hat diese Variable, welche Zeile läuft als Nächstes.
+5. **Die Antwort ist kurz prüfbar**: ein Wert, eine Zeile, ein Ja/Nein mit Grund, ein Satz Ursache.
+   Du weisst die richtige Antwort, bevor du fragst.
+
+| Zu allgemein | Konkret |
+|---|---|
+| «Was passiert mit der Live-Zustellung, wenn `batch-writer` und `postgres` weg sind?» | «`MessagePublisher.java:35` `rabbit.convertAndSend("chat.fanout", "", msg)`: an welchen Exchange schickt diese Zeile die Nachricht?» Danach als eigene Frage: «Braucht dieser Weg `postgres`?» |
+| «S7: Woher weiss der Server, welche Nachrichten er nachliefern muss?» | «`StreamController.java:115` `buffer.after(lastEventId)`: woher kommt der Wert von `lastEventId` in dieser Zeile?» |
+| «Woher kommt die Grenze von 1000, und was passiert mit Nachricht 1001?» | «`RabbitConfig.java:35` `.maxLength(1000)`: welche Nachricht wirft RabbitMQ weg, wenn die 1001. ankommt?» |
+| «Zeig mir jede Zeile bis zum `data:` am Stream.» | Schrittweise, siehe unten: eine Frage pro Schritt |
+
+Die Beispiele zeigen die Form, nicht die Stellen: frag nur nach Zeilen, die im Code der Person stehen.
+
+#### Weg einer Nachricht, Schritt für Schritt
+
+Beginne immer mit dem **Weg einer Nachricht**, denn das ist die Leitfrage im echten Gespräch. Du
+fragst ihn aber **nicht auf einmal** ab, sondern Schritt für Schritt, jeder Schritt eine eigene Frage:
+
+- Abgabe 1: Start bei der Zeile, die aus `chat.persist` liest. Abgabe 2 und 2.1: Start bei der Zeile,
+  die den `POST` auf Instanz A annimmt.
+- Zitiere die Startzeile und frag: «Welche Zeile im Code läuft danach mit dieser Nachricht?» oder
+  «Was steht in dieser Zeile in `<variable>`?»
+- Die nächste Frage setzt an der Zeile an, die die Person genannt hat (oder, nach Hilfe, an der
+  richtigen). So geht es bis zur Tabelle (Abgabe 1) oder bis zum `data:` am Stream bei Instanz B.
+
+#### Fehlerfälle
+
+Danach die Fehlerfälle aus der Aufgabe. Jeder Fehlerfall wird zu einer oder mehreren konkreten
+Fragen an die Zeile, die ihn entscheidet (die du in Schritt 3 gefunden hast):
 
 - **Abgabe 1:** Datenbank weg während eines Batches · Nachricht, die nie gespeichert werden kann
   (DLQ) · doppelt zugestellte Nachricht · wann wird ge-ackt und warum dort · was passiert beim
   Neustart mit halbvollem Batch
-- **Abgabe 2:** zweite Instanz kommt dazu (S3) · Instanz verschwindet, was passiert mit ihrer Queue
+- **Abgabe 2 und 2.1:** zweite Instanz kommt dazu (S3) · Instanz verschwindet, was passiert mit ihrer Queue
   (S4) · `batch-writer` und `postgres` sind weg (S5) · eine Instanz hängt, 5000 Nachrichten (S6):
   woher kommt die Grenze, was passiert mit Nachricht 1001 · Neuverbindung mit `Last-Event-ID` (S7):
   woher kommen die fehlenden 50, in welcher Reihenfolge, was bei einer ID, die es nicht gibt ·
   Reihenfolge pro Absender: wer garantiert sie
 
-Jede Antwort bohrst du auf drei Ebenen nach, bis die Person sie erreicht oder hängen bleibt. Jede Ebene ist eine eigene Frage und damit ein eigener Eintrag (Abschnitt 5):
+Jede Antwort bohrst du auf drei Ebenen nach, bis die Person sie erreicht oder hängen bleibt. Jede Ebene ist eine eigene Frage und damit ein eigener Eintrag (Abschnitt 5), und jede bleibt bei derselben zitierten Zeile:
 
 1. **Was** macht diese Zeile?
 2. **Warum** steht sie hier und nicht anders? Was würde passieren ohne sie?
@@ -202,7 +237,7 @@ Absatz im Wert, keine Zeile, die mit `### ` beginnt, ausser der Überschrift.
 
 ```markdown
 ### Frage · ChatStreamController.java:42
-- Frage: Was passiert mit der Nachricht an dieser Stelle?
+- Frage: `ChatStreamController.java:42` `emitter.send(event)`: was genau schickt diese Zeile an den Browser?
 - Antwort: «…» (wörtlich, was die Person gesagt hat)
 - Hilfe: 2 · Hinweis auf FanoutRabbitConfig.java:31
 - Antwort 2: «…»
@@ -263,7 +298,8 @@ Am Ende oder nach einem Abbruch:
 
 1. **Kopf, Summe und Lücken** in `.grill/abschluss.md` schreiben, genau in dieser Form. Die Zahlen
    zählst du aus den Einträgen, die mit `OK Eintrag` bestätigt wurden (Regel-Bitten zählen, Abbruch
-   zählt nicht als Frage; ohne Fragen ist `Einschätzung` 0). `Commit` ist der Kurzhash aus Schritt 2:
+   zählt nicht als Frage; ohne Fragen ist `Einschätzung` 0). `Commit` ist der Kurzhash aus Schritt 2.
+   Bei Abgabe 2.1 steht `Abgabe: 3`, ebenso im Dateinamen in Schritt 2:
 
    ```markdown
    # grill-me Protokoll
