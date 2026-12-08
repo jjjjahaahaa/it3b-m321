@@ -7,15 +7,14 @@
 // Der Token steht nur in .grill/session.json und wird nie ausgegeben.
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,7 +31,7 @@ public class grill {
         "AGENTS.md",
     };
     static final String STANDARD_URL = "https://grill-me.pritz-it.com";
-    static final List<String> WERKZEUGE = List.of("claude-code", "antigravity", "opencode");
+    static final List<String> WERKZEUGE = List.of("claude-code", "codex", "antigravity", "opencode");
     static final int POLL_SEKUNDEN = 5;
     static final int POLL_MAXIMAL_SEKUNDEN = 600;
     // Ab dieser Ueberschrift gehoert der Text nur in die lokale Datei, nicht in /api/protocols.
@@ -97,7 +96,7 @@ public class grill {
             }
         }
         if (!WERKZEUGE.contains(werkzeug)) {
-            throw new GrillFehler("BEFEHL", "--tool muss claude-code, antigravity oder opencode sein");
+            throw new GrillFehler("BEFEHL", "--tool muss claude-code, codex, antigravity oder opencode sein");
         }
 
         Path wurzel = repoWurzel();
@@ -390,41 +389,66 @@ public class grill {
     }
 
     static Antwort get(String pfad, String pollGeheimnis) throws GrillFehler {
-        HttpRequest anfrage = HttpRequest.newBuilder(URI.create(basisUrl() + pfad))
-            .timeout(Duration.ofSeconds(20))
-            .header("X-Poll-Secret", pollGeheimnis)
-            .GET()
-            .build();
-        return senden(anfrage);
+        Map<String, String> kopfzeilen = new LinkedHashMap<>();
+        kopfzeilen.put("X-Poll-Secret", pollGeheimnis);
+        return senden("GET", pfad, kopfzeilen, null);
     }
 
     // token ist null beim Start (noch keiner da), sonst der Bearer-Token der Sitzung.
     static Antwort post(String pfad, String token, String json) throws GrillFehler {
-        HttpRequest.Builder anfrage = HttpRequest.newBuilder(URI.create(basisUrl() + pfad))
-            .timeout(Duration.ofSeconds(20))
-            .header("Content-Type", "application/json; charset=utf-8")
-            .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8));
+        Map<String, String> kopfzeilen = new LinkedHashMap<>();
+        kopfzeilen.put("Content-Type", "application/json; charset=utf-8");
         if (token != null) {
-            anfrage.header("Authorization", "Bearer " + token);
+            kopfzeilen.put("Authorization", "Bearer " + token);
         }
-        return senden(anfrage.build());
+        return senden("POST", pfad, kopfzeilen, json);
     }
 
     // Jeder 2xx-Status gilt als Erfolg; alles andere wird zu «FEHLER <CODE>: <Text>».
-    static Antwort senden(HttpRequest anfrage) throws GrillFehler {
-        HttpResponse<String> antwort;
+    // Bewusst HttpURLConnection statt java.net.http.HttpClient: HttpClient öffnet unter Windows intern
+    // eine Loopback-Verbindung, und die Sandbox der Claude-Desktop-App blockiert sie
+    // («Unable to establish loopback connection»). HttpURLConnection braucht nur die Verbindung zum Server.
+    static Antwort senden(String methode, String pfad, Map<String, String> kopfzeilen, String json) throws GrillFehler {
+        HttpURLConnection verbindung = null;
         try {
-            antwort = HttpClient.newHttpClient().send(anfrage, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            verbindung = (HttpURLConnection) URI.create(basisUrl() + pfad).toURL().openConnection();
+            verbindung.setRequestMethod(methode);
+            verbindung.setConnectTimeout(20_000);
+            verbindung.setReadTimeout(20_000);
+            for (Map.Entry<String, String> kopfzeile : kopfzeilen.entrySet()) {
+                verbindung.setRequestProperty(kopfzeile.getKey(), kopfzeile.getValue());
+            }
+            if (json != null) {
+                verbindung.setDoOutput(true);
+                try (OutputStream ausgabe = verbindung.getOutputStream()) {
+                    ausgabe.write(json.getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            int status = verbindung.getResponseCode();
+            // Bei einem Fehlerstatus steht die Antwort im Fehlerstrom, sonst im normalen Strom.
+            InputStream eingabe;
+            if (status >= 400) {
+                eingabe = verbindung.getErrorStream();
+            } else {
+                eingabe = verbindung.getInputStream();
+            }
+            String body = "";
+            if (eingabe != null) {
+                try (InputStream strom = eingabe) {
+                    body = new String(strom.readAllBytes(), StandardCharsets.UTF_8);
+                }
+            }
+            if (status / 100 == 2) {
+                return new Antwort(status, body);
+            }
+            throw fehlerAus(status, body);
         } catch (IOException e) {
             throw new GrillFehler("NETZ", "Der Server ist nicht erreichbar, prüfe die Verbindung und versuche es erneut.");
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new GrillFehler("NETZ", "Die Anfrage wurde unterbrochen.");
+        } finally {
+            if (verbindung != null) {
+                verbindung.disconnect();
+            }
         }
-        if (antwort.statusCode() / 100 == 2) {
-            return new Antwort(antwort.statusCode(), antwort.body());
-        }
-        throw fehlerAus(antwort.statusCode(), antwort.body());
     }
 
     // Macht aus einer Fehlerantwort den Fehler des Helfers. Jeder 5xx-Status (mit oder ohne JSON) ist
