@@ -64,11 +64,11 @@ nginx sammelt die Antwort zuerst im Puffer und schliesst eine Verbindung, auf de
 
 Oben stehen der Name und die Raumwahl, in der Mitte der Verlauf, unten das Eingabefeld mit «Senden». Eigene Nachrichten erscheinen rechts und in einer anderen Farbe.
 
-**Skizze** (gezeichnet aus dieser Antwort und aus 3.6 und 3.7). Es gibt nur diesen einen Bildschirm. Die eigene Nachricht von `lernende1` steht rechts und hat eine andere Farbe. Die Zeile «Verbindung unterbrochen» ist nur sichtbar, solange der Stream weg ist.
+**Skizze** (gezeichnet aus dieser Antwort und aus 3.6, 3.7 und 3.9). Es gibt nur diesen einen Bildschirm. Die eigene Nachricht von `lernende1` steht rechts und hat eine andere Farbe. Die Zeile «Verbindung unterbrochen» ist nur sichtbar, solange der Stream weg ist.
 
 ```
 +----------------------------------------------------+
-| Name: [lernende1     ]       Raum: [Allgemein  v]  |
+| Name: [lernende1     ]     Gruppe: [Allgemein  v]  |
 +----------------------------------------------------+
 | Verbindung unterbrochen                            |
 +----------------------------------------------------+
@@ -141,6 +141,14 @@ Es gilt nur «Verbindung unterbrochen». Er erscheint schon beim ersten Fehler u
 **Antwort:**
 
 `node_modules`, `dist` und `.env` stehen in der `.gitignore` und in der `.dockerignore` im Build-Kontext des `gateway`.
+
+### 3.9 Raumwahl in der Skizze
+
+**Frage:** In der Skizze ist die Raumwahl eine Auswahlliste, und die Meldung steht unter der oberen Leiste. Stimmt das?
+
+**Antwort:**
+
+Beide Annahmen stimmen. Die Raumwahl ist eine Auswahlliste, und die Meldung steht unter der oberen Leiste. Eine Änderung: Auf der Seite heisst es «Gruppe» statt «Raum», also Gruppe: [Allgemein v]. Das betrifft nur den sichtbaren Text, im Code bleibt es roomId. Weil die Seite die Namen fest kennt, kann in der Liste auch «Gruppe B» stehen.
 
 ## 4. Extras
 
