@@ -1,6 +1,6 @@
 ---
 name: grill-me
-description: Bewertetes, aufgezeichnetes Probe-Code-Review für M321. Verhört die lernende Person zu ihrem eigenen Abgabe-Code (batch-writer, chat-service), so wie im Code-Review-Gespräch der Bewertung, und sendet jeden Eintrag sofort an den Server. Auslösen bei «grill mich», «grill-me», «prüf mich», «Code-Review üben», «bin ich bereit fürs Gespräch».
+description: Bewertetes, aufgezeichnetes Probe-Code-Review für M321. Verhört die lernende Person zu ihrem eigenen Abgabe-Code (batch-writer, chat-service, Chat-Oberfläche), so wie im Code-Review-Gespräch der Bewertung, und sendet jeden Eintrag sofort an den Server. Auslösen bei «grill mich», «grill-me», «prüf mich», «Code-Review üben», «bin ich bereit fürs Gespräch».
 ---
 
 # grill-me: Code-Review-Gespräch üben (bewertet, aufgezeichnet)
@@ -53,8 +53,9 @@ oder löschen.»
 Frag dann, was du noch nicht weisst:
 
 - Schuladresse (steht auf der Klassenliste)
-- Abgabe: 1, 2 oder 2.1 (2.1 ist die Wiederholung von Abgabe 2 mit demselben Code; dem Helfer und
-  im Protokoll gibst du sie als **3** an, denn der Server kennt nur ganze Zahlen)
+- Abgabe: 1, 2, 2.1 oder 3 (2.1 ist die Wiederholung von Abgabe 2 mit demselben Code; dem Helfer und
+  im Protokoll gibst du sie als **3** an, denn der Server kennt nur ganze Zahlen. Abgabe 3 ist die
+  Chat-Oberfläche; dem Helfer und im Protokoll gibst du sie deshalb als **4** an)
 - Probelauf ja/nein (der Probelauf zählt nicht gegen die Läufe, es gibt nur einen pro Abgabe)
 
 ### 2. Stand festlegen und starten
@@ -64,7 +65,8 @@ git tag --list 'bewertung-*'
 git log --oneline -15
 ```
 
-- Gibt es den Tag der Abgabe (`bewertung-1`, `bewertung-2`; für Abgabe 2.1 ebenfalls `bewertung-2`),
+- Gibt es den Tag der Abgabe (`bewertung-1`, `bewertung-2`; für Abgabe 2.1 ebenfalls `bewertung-2`;
+  für Abgabe 3 `bewertung-3`),
   prüfst du **genau diesen Stand** (`git show bewertung-2:<pfad>`), denn das ist, was bewertet wird.
 - Kein Tag: aktueller Stand, und sag der Person, dass der Tag fehlt.
 
@@ -104,11 +106,13 @@ den Weg einer Nachricht durch den Code auf.
 |---|---|---|
 | 1 | `batch-writer/` | Spezifikation und Plan in `docs/` |
 | 2 und 2.1 | `chat-service/` | `docs/spec-live-zustellung.md`, `docs/plan-live-zustellung.md` |
+| 3 | Ordner der Oberfläche (meist `web-ui/`), `gateway/`, Änderungen am `chat-service/` | `docs/spec-chat-oberflaeche.md`, `docs/plan-chat-oberflaeche.md` |
 
 Notiere dir still:
 
 - die 5–8 Stellen, an denen das Verhalten entschieden wird (Queue-Deklaration, Ack, Fehlerpfad,
-  Grenzen, Reihenfolge, Neuverbindung, Transaktion)
+  Grenzen, Reihenfolge, Neuverbindung, Transaktion; bei Abgabe 3: Stream öffnen und schliessen,
+  Nachricht in die Seite einfügen, doppelte erkennen, Fehler beim Senden, Proxy-Regeln im `gateway`)
 - Stellen, die nach unverstandener KI-Ausgabe aussehen: Konfiguration ohne Begründung,
   Zahlen ohne Herleitung, Code, den nichts aufruft, Kommentare, die etwas anderes sagen als der Code
 - Abweichungen zwischen Spezifikation, Plan und Code
@@ -145,11 +149,14 @@ Beginne immer mit dem **Weg einer Nachricht**, denn das ist die Leitfrage im ech
 fragst ihn aber **nicht auf einmal** ab, sondern Schritt für Schritt, jeder Schritt eine eigene Frage:
 
 - Abgabe 1: Start bei der Zeile, die aus `chat.persist` liest. Abgabe 2 und 2.1: Start bei der Zeile,
-  die den `POST` auf Instanz A annimmt.
+  die den `POST` auf Instanz A annimmt. Abgabe 3: Start bei der Zeile der Oberfläche, die beim Klick
+  auf «Senden» (oder bei Enter) läuft.
 - Zitiere die Startzeile und frag: «Welche Zeile im Code läuft danach mit dieser Nachricht?» oder
   «Was steht in dieser Zeile in `<variable>`?»
 - Die nächste Frage setzt an der Zeile an, die die Person genannt hat (oder, nach Hilfe, an der
-  richtigen). So geht es bis zur Tabelle (Abgabe 1) oder bis zum `data:` am Stream bei Instanz B.
+  richtigen). So geht es bis zur Tabelle (Abgabe 1), bis zum `data:` am Stream bei Instanz B
+  (Abgabe 2 und 2.1) oder bis zur Zeile, die die Nachricht im zweiten Browserfenster in die Seite
+  einfügt (Abgabe 3), über den `gateway` hin und zurück.
 
 #### Fehlerfälle
 
@@ -164,6 +171,13 @@ Fragen an die Zeile, die ihn entscheidet (die du in Schritt 3 gefunden hast):
   woher kommt die Grenze, was passiert mit Nachricht 1001 · Neuverbindung mit `Last-Event-ID` (S7):
   woher kommen die fehlenden 50, in welcher Reihenfolge, was bei einer ID, die es nicht gibt ·
   Reihenfolge pro Absender: wer garantiert sie
+- **Abgabe 3:** wie der Browser den chat-service über den `gateway` erreicht und warum es kein CORS
+  braucht (S1) · Raumwechsel: welche Zeile schliesst den alten Stream (S4) · Neuverbindung nach einem
+  Neustart: wer verbindet neu, woher kommt die letzte ID, welche Zeile verhindert Doppelte (S5) · wie
+  ein Stream hinter dem Proxy hängen bleiben kann und welche Zeile im `gateway` das verhindert ·
+  fremder Text: welche Zeile setzt ihn in die Seite und warum nicht als HTML (S6) · Senden schlägt fehl:
+  welche Zeile hält den Text im Eingabefeld (S7) · jedes Extra: wie es zum anderen Fenster kommt und ob
+  es in der Datenbank landet
 
 Jede Antwort bohrst du auf drei Ebenen nach, bis die Person sie erreicht oder hängen bleibt. Jede Ebene ist eine eigene Frage und damit ein eigener Eintrag (Abschnitt 5), und jede bleibt bei derselben zitierten Zeile:
 
@@ -299,7 +313,7 @@ Am Ende oder nach einem Abbruch:
 1. **Kopf, Summe und Lücken** in `.grill/abschluss.md` schreiben, genau in dieser Form. Die Zahlen
    zählst du aus den Einträgen, die mit `OK Eintrag` bestätigt wurden (Regel-Bitten zählen, Abbruch
    zählt nicht als Frage; ohne Fragen ist `Einschätzung` 0). `Commit` ist der Kurzhash aus Schritt 2.
-   Bei Abgabe 2.1 steht `Abgabe: 3`, ebenso im Dateinamen in Schritt 2:
+   Bei Abgabe 2.1 steht `Abgabe: 3`, bei Abgabe 3 steht `Abgabe: 4`, ebenso im Dateinamen in Schritt 2:
 
    ```markdown
    # grill-me Protokoll

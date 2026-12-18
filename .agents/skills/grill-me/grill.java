@@ -82,7 +82,7 @@ public class grill {
         try {
             abgabe = Integer.parseInt(args[2]);
         } catch (NumberFormatException e) {
-            throw new GrillFehler("BEFEHL", "Die Abgabe muss eine Zahl sein (1 oder 2).");
+            throw new GrillFehler("BEFEHL", "Die Abgabe muss eine Zahl sein (1, 2, 3 für Abgabe 2.1 oder 4 für Abgabe 3).");
         }
         boolean probe = false;
         String werkzeug = "claude-code";
@@ -279,10 +279,24 @@ public class grill {
         return Path.of(git(Path.of("").toAbsolutePath(), "rev-parse", "--show-toplevel"));
     }
 
-    // Commit des Tags bewertung-<n>, sonst HEAD.
+    // Name des Tags, der zur Abgabe gehört. Abgabe 2.1 heisst auf dem Server 3, prüft aber
+    // denselben Code wie Abgabe 2, also gehört zu ihr ebenfalls der Tag bewertung-2.
+    // Deshalb ist ab dort alles um eins verschoben: Abgabe 3 heisst auf dem Server 4.
+    static String tagName(int abgabe) {
+        if (abgabe == 3) {
+            return "bewertung-2";
+        }
+        if (abgabe == 4) {
+            return "bewertung-3";
+        }
+        return "bewertung-" + abgabe;
+    }
+
+    // Commit des Tags der Abgabe, sonst HEAD.
     static String commit(Path wurzel, int abgabe) throws Exception {
         try {
-            return git(wurzel, "rev-parse", "--short", "bewertung-" + abgabe + "^{commit}");
+            String tag = tagName(abgabe);
+            return git(wurzel, "rev-parse", "--short", tag + "^{commit}");
         } catch (GrillFehler keinTag) {
             return git(wurzel, "rev-parse", "--short", "HEAD");
         }
@@ -669,6 +683,11 @@ public class grill {
         Map<String, Object> fehler = new JsonLeser("{\"code\":\"LIMIT_REACHED\",\"message\":\"Du hast \\\"alle\\\" Läufe verbraucht\\u0021\"}").objekt();
         pruefe("LIMIT_REACHED".equals(fehler.get("code")), "Fehlercode lesen");
         pruefe("Du hast \"alle\" Läufe verbraucht!".equals(fehler.get("message")), "Fehlertext lesen");
+
+        pruefe(tagName(1).equals("bewertung-1"), "Abgabe 1 prüft den Tag bewertung-1");
+        pruefe(tagName(2).equals("bewertung-2"), "Abgabe 2 prüft den Tag bewertung-2");
+        pruefe(tagName(3).equals("bewertung-2"), "Abgabe 2.1 (Server: 3) prüft den Tag bewertung-2");
+        pruefe(tagName(4).equals("bewertung-3"), "Abgabe 3 (Server: 4) prüft den Tag bewertung-3");
 
         // Eintragsnummern: normal, Doppelter nach Fehlversuch, echte Lücke.
         pruefe(sprungMeldung(null, 1, 0) == null, "erste Nummer 1 ist normal");
