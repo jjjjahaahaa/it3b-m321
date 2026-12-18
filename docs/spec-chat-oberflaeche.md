@@ -64,6 +64,28 @@ nginx sammelt die Antwort zuerst im Puffer und schliesst eine Verbindung, auf de
 
 Oben stehen der Name und die Raumwahl, in der Mitte der Verlauf, unten das Eingabefeld mit «Senden». Eigene Nachrichten erscheinen rechts und in einer anderen Farbe.
 
+**Skizze** (gezeichnet aus dieser Antwort und aus 3.6 und 3.7). Es gibt nur diesen einen Bildschirm. Die eigene Nachricht von `lernende1` steht rechts und hat eine andere Farbe. Die Zeile «Verbindung unterbrochen» ist nur sichtbar, solange der Stream weg ist.
+
+```
++----------------------------------------------------+
+| Name: [lernende1     ]       Raum: [Allgemein  v]  |
++----------------------------------------------------+
+| Verbindung unterbrochen                            |
++----------------------------------------------------+
+| lehrperson 14:03                                   |
+| +-------------------------------+                  |
+| | Willkommen im Raum Allgemein. |                  |
+| +-------------------------------+                  |
+|                                                    |
+|                                    lernende1 14:05 |
+|                               +------------------+ |
+|                               | Hallo zusammen   | |
+|                               +------------------+ |
++----------------------------------------------------+
+| [Nachricht eingeben ...                ]  [Senden] |
++----------------------------------------------------+
+```
+
 ### 3.2 Verbindung weg (S5)
 
 **Frage:** Was zeigt die Seite, wenn die Verbindung abbricht? Wie sorgt sie dafür, dass danach keine Nachricht fehlt und keine doppelt erscheint?
@@ -95,6 +117,30 @@ Bei `502` gibt `EventSource` auf. Die Seite merkt das am `readyState` CLOSED, ze
 **Antwort:**
 
 Beim Wechsel schliesst die Seite den alten Stream mit `close()`, leert die Liste und öffnet den neuen Raum. Lange Wörter bricht CSS mit `overflow-wrap: anywhere` um, und die Nachricht hat eine feste Breite.
+
+### 3.6 Absender und Uhrzeit (S2)
+
+**Frage:** Wie zeigt die Seite Absender und Uhrzeit bei jeder Nachricht?
+
+**Antwort:**
+
+Über jedem Text stehen der Name und die Uhrzeit, nur Stunde und Minute (14:05), in der Zeitzone des Browsers.
+
+### 3.7 Meldung bei Verbindungsabbruch (S5)
+
+**Frage:** In 3.2 steht «Verbindung unterbrochen», in 3.4 «getrennt». Welcher Text gilt, und wann erscheint er?
+
+**Antwort:**
+
+Es gilt nur «Verbindung unterbrochen». Er erscheint schon beim ersten Fehler und verschwindet, sobald der Stream wieder offen ist.
+
+### 3.8 Was nicht ins Repo kommt (S8)
+
+**Frage:** Wie sorgst du dafür, dass `node_modules` und `.env` weder ins Repo noch ins Docker-Image kommen?
+
+**Antwort:**
+
+`node_modules`, `dist` und `.env` stehen in der `.gitignore` und in der `.dockerignore` im Build-Kontext des `gateway`.
 
 ## 4. Extras
 
